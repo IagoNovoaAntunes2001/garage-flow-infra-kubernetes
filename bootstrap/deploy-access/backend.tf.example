@@ -1,0 +1,4 @@
+# Copy only after the migration/ownership checkpoint for this bootstrap root.
+terraform {
+  backend "s3" {}
+}

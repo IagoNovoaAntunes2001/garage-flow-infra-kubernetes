@@ -1,0 +1,5 @@
+# Copy to backend.tf only after the state bucket exists and the migration
+# checkpoint is approved, then run terraform init -migrate-state.
+terraform {
+  backend "s3" {}
+}

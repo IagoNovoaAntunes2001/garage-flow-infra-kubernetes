@@ -1,0 +1,20 @@
+terraform {
+  required_version = ">= 1.11.0, < 2.0.0"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "6.71.0"
+    }
+  }
+}
+
+provider "aws" {
+  # Placeholder Region applies only to offline zero-resource plans.
+  region              = var.enable_state_backend ? var.aws_region : "us-east-2"
+  allowed_account_ids = var.enable_state_backend ? [var.approved_project_account_id] : null
+
+  default_tags {
+    tags = local.common_tags
+  }
+}
