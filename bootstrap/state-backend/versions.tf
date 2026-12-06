@@ -14,6 +14,10 @@ provider "aws" {
   region              = var.enable_state_backend ? var.aws_region : "us-east-2"
   allowed_account_ids = var.enable_state_backend ? [var.approved_project_account_id] : null
 
+  skip_credentials_validation = !var.enable_state_backend
+  skip_requesting_account_id  = !var.enable_state_backend
+  skip_metadata_api_check     = !var.enable_state_backend
+
   default_tags {
     tags = local.common_tags
   }
