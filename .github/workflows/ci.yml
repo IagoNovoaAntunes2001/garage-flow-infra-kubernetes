@@ -10,9 +10,16 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        configuration:
+          - terraform
+          - bootstrap/deploy-role
+          - bootstrap/state-backend
+          - bootstrap/deploy-access
     defaults:
       run:
-        working-directory: terraform
+        working-directory: ${{ matrix.configuration }}
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3

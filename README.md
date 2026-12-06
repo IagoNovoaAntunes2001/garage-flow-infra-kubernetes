@@ -4,15 +4,24 @@ Infraestrutura Kubernetes/EKS, rede, ECR, API Gateway/NLB e plataforma do Garage
 
 ## Status
 
-Skeleton inicial da fase 3. O repositório ainda **não provisiona recursos**: o diretório `terraform/` contém somente estrutura, variáveis, tags e outputs de apoio para validação local. O provisionamento será greenfield e exige checkpoint explícito de backend, projeto/região/plano/spend limit, custo e aprovação.
+Fundacao greenfield implementada e provisionada na homologacao temporaria:
+VPC/NAT, EKS/nodes, ECR, endpoint privado de Secrets Manager,
+API Gateway/NLB/VPC Link/stage, rotas ADMIN/CUSTOMER com authorizer,
+login publico com throttle, Pod Identity e Secrets Store CSI. O codigo
+permanece **opt-in e desativado por padrao** para evitar apply acidental;
+qualquer novo plan/apply exige checkpoint. A plataforma foi reconciliada
+apos o deploy do workload com `No changes`. Producao nao foi deployada.
 
 Branches: `develop` = homologação, `main` = produção.
 
 ## Estrutura
 
-- `terraform/` — configuração Terraform deste repositório;
-- `terraform/backend.example.hcl` — exemplo não utilizável de backend, pendente da decisão final de chaves;
+- `terraform/` — configuração Terraform da plataforma deste repositório;
+- `bootstrap/deploy-role/` — role temporária e estritamente escopada para criar o backend; executada com checkpoints;
+- `bootstrap/state-backend/` — bucket S3 versionado/cifrado do backend e bucket separado de access logs; provisionados e com states migrados;
+- `terraform/backend.tf.example` e `backend.example.hcl` — exemplos; o backend real e ignorado pelo Git e so deve ser ativado em execucao aprovada;
 - `docs/state-inventory.md` — inventário documental dos endereços planejados;
+- `docs/platform-policy-generation.md` — procedimento local para derivar permissões mínimas da plataforma a partir de plan JSON;
 - `.github/workflows/` — validação CI e política GitFlow.
 
 ## Tags e ambientes
@@ -29,6 +38,61 @@ terraform validate
 terraform plan -input=false -refresh=false -lock=false
 ```
 
-O plan local é apenas uma validação estática do skeleton. Ele não usa credenciais, não acessa backend remoto e não representa plano autorizado de criação.
+O plan local com `enable_platform=false` e apenas validacao
+estatica. Nao usa credenciais, nao acessa backend remoto e nao representa
+plano autorizado de criacao. O provider usa `us-east-2` somente com a rota
+desativada para teste offline: a selected Region deve ser confirmada no AWS Settings e passada
+explicitamente antes de qualquer plan cloud.
+
+## Bootstrap do backend (executado com checkpoints)
+
+O desenho usa dois applys separados porque a role operadora gerenciada atual
+não possui permissões S3 e não deve ser alterada: primeiro uma role dedicada
+de bootstrap; depois, com credenciais temporárias dessa role, o bucket de
+state. Os detalhes, custo, riscos e rollback estão em
+`docs/state-backend-bootstrap.md`. Nenhum passo está autorizado por este
+README; cada plan autenticado/apply/migração exige checkpoint próprio.
+
+## Rota de autenticacao e homologacao
+
+A rota `POST /api/v1/auth/customer/token` ja foi publicada e exercida em
+homologacao. O desenho versionado usa integracao Lambda proxy
+HTTP API payload 2.0, `authorization_type=NONE` e permissao de invoke
+limitada ao metodo/caminho do gateway. Le somente `auth_lambda_arn` e
+`auth_lambda_invoke_arn` do state S3 da function (o leitor precisa acesso
+ao objeto **inteiro**, nao so aos outputs). `enable_customer_login_route`
+continua `false` ate que a fundacao exista, a function e o authorizer
+estejam no state autorizado, e bucket/key tenham sido verificados.
+`enable_gateway_routes=false` impede `$default` publico antes da segunda
+passagem. IDs/ARNs do gateway provem do proprio state, nunca de inputs
+externos. A plataforma nao cria outra function para o login.
+
+O stage define throttle especifico do login (1 req/s, burst 2 **por rota,
+nao por IP**) e log de acesso so com requestId/routeKey/status/latencia.
+Validar WAF/rate limit por IP, 4xx/5xx e CORS se houver browser antes
+de producao ou de declarar o risco de enumeração formalmente aceito. `ADMIN` e `CUSTOMER` usam rotas explicitas e o authorizer
+por role; `$default` preserva tracking/aprovacao por token opaco da
+aplicacao. Em 2026-12-06, T022 estava concluida e T035 permanecia parcial
+somente quanto a capacidade/autoscaling e hardening complementar.
+
+O state fisico usa `env=shared`: **um unico EKS/RDS** para homologacao e
+producao. Namespaces/segredos por ambiente e Pod Identity de homologacao ja
+existem; runners/Karpenter ou autoscaler, capacidade e custo ainda requerem
+implementacao/revisao. Antes de ativar,
+confirmar no AWS Settings o project/owner, plano, spend limit e selected
+Region; verificar suporte EKS e custos. O provider usa `us-east-2` somente
+no plan offline sem recursos, nao como selected Region. Para backend remoto,
+copiar `backend.tf.example` para `backend.tf` **somente depois** do checkpoint
+de bucket/key/ownership; ate la CI roda `init -backend=false`.
+Ao habilitar, passar `approved_project_account_id` do project escolhido
+somente no contexto de execucao: o provider `allowed_account_ids` impede
+operar em outro project; o ARN da role de administracao EKS deve ser do
+mesmo project. Nao salvar este ID em tfvars versionado nem inferi-lo de
+um perfil AWS antigo.
+
+Rollback apos publicacao: com novo checkpoint, remover/desativar apenas a
+rota de login e sua permissao invoke mediante plan revisado; manter a
+function ate confirmar nenhum consumidor ativo. Preservar rotas legadas,
+state e evidencias. Nao executar destroy automatico.
 
 Contratos entre repositórios: `garage-flow:docs/architecture/phase-3-repo-contracts.md`.
