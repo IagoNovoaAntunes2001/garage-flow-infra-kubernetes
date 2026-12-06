@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  terraform-validation:
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -40,3 +40,9 @@ jobs:
           AWS_DEFAULT_REGION: us-east-2
           AWS_EC2_METADATA_DISABLED: "true"
         run: terraform plan -input=false -no-color -refresh=false -lock=false
+  build:
+    needs: terraform-validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm Terraform validation matrix passed
+        run: echo "All Terraform validation matrix jobs passed."
