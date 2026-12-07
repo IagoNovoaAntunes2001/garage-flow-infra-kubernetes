@@ -67,6 +67,27 @@ variable "homologacao_application_secret_arns" {
   default     = []
 }
 
+variable "enable_homologacao_notifications" {
+  description = "Allow the homologacao application Pod Identity to publish only to the approved notification FIFO queue"
+  type        = bool
+  default     = false
+
+  validation {
+    condition = !var.enable_homologacao_notifications || (
+      var.enable_platform &&
+      var.enable_homologacao_workload_identity &&
+      can(regex("^arn:aws:sqs:${var.aws_region}:${var.approved_project_account_id}:garage-flow-homologacao-status-notifications\\.fifo$", var.homologacao_notification_queue_arn))
+    )
+    error_message = "Notification publishing requires platform/workload identity and the exact approved homologacao FIFO queue ARN."
+  }
+}
+
+variable "homologacao_notification_queue_arn" {
+  description = "Exact function-owned notification FIFO queue ARN; metadata only, not a secret"
+  type        = string
+  default     = ""
+}
+
 variable "cluster_admin_role_arn" {
   description = "Stable, approved EKS administrator role ARN"
   type        = string

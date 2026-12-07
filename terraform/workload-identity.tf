@@ -47,3 +47,21 @@ resource "aws_eks_pod_identity_association" "homologacao_application" {
   role_arn        = aws_iam_role.homologacao_application[0].arn
   tags            = merge(local.common_tags, { env = "homologacao" })
 }
+
+data "aws_iam_policy_document" "homologacao_application_notifications" {
+  count = var.enable_platform && var.enable_homologacao_workload_identity && var.enable_homologacao_notifications ? 1 : 0
+
+  statement {
+    sid       = "PublishStatusNotificationsToApprovedQueue"
+    effect    = "Allow"
+    actions   = ["sqs:SendMessage"]
+    resources = [var.homologacao_notification_queue_arn]
+  }
+}
+
+resource "aws_iam_role_policy" "homologacao_application_notifications" {
+  count  = var.enable_platform && var.enable_homologacao_workload_identity && var.enable_homologacao_notifications ? 1 : 0
+  name   = "garage-flow-homologacao-application-notifications"
+  role   = aws_iam_role.homologacao_application[0].id
+  policy = data.aws_iam_policy_document.homologacao_application_notifications[0].json
+}
