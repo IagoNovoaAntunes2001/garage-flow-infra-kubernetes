@@ -76,6 +76,12 @@ variable "enable_platform_workload_w2" {
   default     = false
 }
 
+variable "enable_platform_cluster_autoscaler_w3" {
+  description = "Attach reviewed platform permissions for the approved Cluster Autoscaler identity checkpoint"
+  type        = bool
+  default     = false
+}
+
 variable "enable_auth_production_deployer" {
   type    = bool
   default = false

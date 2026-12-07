@@ -111,6 +111,17 @@ variable "node_instance_type" {
   default = "t3.small"
 }
 
+variable "enable_cluster_autoscaler" {
+  description = "Create the Cluster Autoscaler Pod Identity role/association; Helm installation still requires a separate approved checkpoint"
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.enable_cluster_autoscaler || var.enable_platform
+    error_message = "Cluster Autoscaler identity requires the platform to be enabled."
+  }
+}
+
 variable "auth_state_bucket" {
   description = "Read-only backend bucket for the function-owned state; no secret values"
   type        = string

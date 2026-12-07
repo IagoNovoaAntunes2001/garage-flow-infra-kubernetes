@@ -160,3 +160,15 @@ resource "aws_iam_role_policy_attachment" "platform_workload_w2" {
   role       = aws_iam_role.deployer["platform"].name
   policy_arn = aws_iam_policy.platform_workload_w2[0].arn
 }
+
+resource "aws_iam_policy" "platform_cluster_autoscaler_w3" {
+  count  = var.enable_deploy_access && var.enable_platform_cluster_autoscaler_w3 ? 1 : 0
+  name   = "garage-flow-platform-cluster-autoscaler-w3"
+  policy = jsonencode(jsondecode(templatefile("${path.module}/policies/platform-cluster-autoscaler-w3.json.tpl", { project_account_id = var.approved_project_account_id, aws_region = var.aws_region })))
+}
+
+resource "aws_iam_role_policy_attachment" "platform_cluster_autoscaler_w3" {
+  count      = var.enable_deploy_access && var.enable_platform_cluster_autoscaler_w3 ? 1 : 0
+  role       = aws_iam_role.deployer["platform"].name
+  policy_arn = aws_iam_policy.platform_cluster_autoscaler_w3[0].arn
+}

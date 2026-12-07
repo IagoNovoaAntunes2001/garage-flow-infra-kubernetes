@@ -54,3 +54,11 @@ output "homologacao_application_role_arn" {
 output "homologacao_pod_identity_association_id" {
   value = try(aws_eks_pod_identity_association.homologacao_application[0].association_id, null)
 }
+
+output "cluster_autoscaler_role_arn" {
+  value = try(aws_iam_role.cluster_autoscaler[0].arn, null)
+}
+
+output "cluster_autoscaler_pod_identity_association_id" {
+  value = try(aws_eks_pod_identity_association.cluster_autoscaler[0].association_id, null)
+}

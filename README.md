@@ -22,6 +22,7 @@ Branches: `develop` = homologação, `main` = produção.
 - `terraform/backend.tf.example` e `backend.example.hcl` — exemplos; o backend real e ignorado pelo Git e so deve ser ativado em execucao aprovada;
 - `docs/state-inventory.md` — inventário documental dos endereços planejados;
 - `docs/platform-policy-generation.md` — procedimento local para derivar permissões mínimas da plataforma a partir de plan JSON;
+- `docs/cluster-autoscaler.md` — desenho, custo, ordem de implantação e critérios de validação do Cluster Autoscaler;
 - `.github/workflows/` — validação CI e política GitFlow.
 
 ## Tags e ambientes
@@ -77,8 +78,9 @@ somente quanto a capacidade/autoscaling e hardening complementar.
 
 O state fisico usa `env=shared`: **um unico EKS/RDS** para homologacao e
 producao. Namespaces/segredos por ambiente e Pod Identity de homologacao ja
-existem; runners/Karpenter ou autoscaler, capacidade e custo ainda requerem
-implementacao/revisao. Antes de ativar,
+existem. A implementacao do Cluster Autoscaler esta versionada, mas permanece
+desativada por opt-in e nao foi aplicada/instalada; runners, hardening final,
+capacidade validada e custo ainda requerem checkpoints/revisao. Antes de ativar,
 confirmar no AWS Settings o project/owner, plano, spend limit e selected
 Region; verificar suporte EKS e custos. O provider usa `us-east-2` somente
 no plan offline sem recursos, nao como selected Region. Para backend remoto,
