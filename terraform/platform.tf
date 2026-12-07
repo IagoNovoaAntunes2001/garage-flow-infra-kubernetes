@@ -122,3 +122,53 @@ resource "aws_vpc_endpoint" "secretsmanager" {
   subnet_ids          = module.vpc[0].private_subnets
   security_group_ids  = [aws_security_group.secrets_endpoint[0].id]
 }
+
+locals {
+  enable_sqs_endpoint = var.enable_platform && var.enable_homologacao_notifications
+}
+
+resource "aws_security_group" "sqs_endpoint" {
+  count       = local.enable_sqs_endpoint ? 1 : 0
+  name        = "${var.project}-shared-sqs-endpoint"
+  description = "Private SQS interface endpoint for homologacao notifications"
+  vpc_id      = module.vpc[0].vpc_id
+  tags        = merge(local.common_tags, { env = "homologacao" })
+}
+
+resource "aws_vpc_security_group_ingress_rule" "sqs_from_nodes" {
+  count                        = local.enable_sqs_endpoint ? 1 : 0
+  security_group_id            = aws_security_group.sqs_endpoint[0].id
+  referenced_security_group_id = module.eks[0].node_security_group_id
+  ip_protocol                  = "tcp"
+  from_port                    = 443
+  to_port                      = 443
+}
+
+data "aws_iam_policy_document" "sqs_endpoint" {
+  count = local.enable_sqs_endpoint ? 1 : 0
+
+  statement {
+    sid     = "AllowApprovedNotificationQueuePublishOnly"
+    effect  = "Allow"
+    actions = ["sqs:SendMessage"]
+
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${var.approved_project_account_id}:role/garage-flow-homologacao-application"]
+    }
+
+    resources = [var.homologacao_notification_queue_arn]
+  }
+}
+
+resource "aws_vpc_endpoint" "sqs" {
+  count               = local.enable_sqs_endpoint ? 1 : 0
+  vpc_id              = module.vpc[0].vpc_id
+  service_name        = "com.amazonaws.${var.aws_region}.sqs"
+  vpc_endpoint_type   = "Interface"
+  private_dns_enabled = true
+  subnet_ids          = module.vpc[0].private_subnets
+  security_group_ids  = [aws_security_group.sqs_endpoint[0].id]
+  policy              = data.aws_iam_policy_document.sqs_endpoint[0].json
+  tags                = merge(local.common_tags, { env = "homologacao" })
+}

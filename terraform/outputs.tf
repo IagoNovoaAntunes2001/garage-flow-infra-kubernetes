@@ -27,6 +27,10 @@ output "secrets_manager_endpoint_id" {
   value = try(aws_vpc_endpoint.secretsmanager[0].id, null)
 }
 
+output "sqs_endpoint_id" {
+  value = try(aws_vpc_endpoint.sqs[0].id, null)
+}
+
 output "ecr_repository_url" {
   value = try(aws_ecr_repository.application[0].repository_url, null)
 }
