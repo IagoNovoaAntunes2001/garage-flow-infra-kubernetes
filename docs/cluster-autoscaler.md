@@ -1,6 +1,6 @@
 # Cluster Autoscaler — capacidade elástica controlada da plataforma
 
-**Status em 2026-12-07:** implementação versionada, **não aplicada** no AWS/EKS. Nenhum passo deste documento autoriza plan autenticado, apply, instalação Helm ou nova carga sem checkpoint explícito.
+**Status em 2026-12-07:** implementação aplicada, controller instalado e validação controlada aprovada em homologação. O histórico operacional abaixo não autoriza novas mutações; qualquer alteração futura continua exigindo checkpoint explícito.
 
 ## Decisão de desenho
 
@@ -25,6 +25,40 @@ Em 2026-12-07, o Auto Scaling Group do node group vivo já possuía as tags espe
 - `k8s.io/cluster-autoscaler/garage-flow-shared=owned`.
 
 Isso é uma característica útil dos managed node groups e evita depender de propagação manual de tags adicionais. A verificação deve ser repetida no checkpoint de implantação.
+
+## Evidência de implantação — 2026-12-07
+
+A implantação foi executada por checkpoints separados e com aplicação manual controlada, não por CI/CD:
+
+1. `bootstrap/deploy-access`: apply **2 added, 0 changed, 0 destroyed**, criando/anexando a policy incremental `garage-flow-platform-cluster-autoscaler-w3` à role deployer. O documento IAM vivo conferiu com o render local e o Access Analyzer não retornou findings para a policy validada.
+2. `terraform/`: baseline autenticado sem opt-in terminou em **No changes**; o plan com `enable_cluster_autoscaler=true` foi revisado como **3 to add, 0 to change, 0 to destroy** e aplicado com exatamente **3 added, 0 changed, 0 destroyed**.
+3. Foram criados a role `garage-flow-shared-cluster-autoscaler`, a política inline de runtime e a associação EKS Pod Identity `a-s9uvquined6zqrrhw` para `kube-system/cluster-autoscaler`, com session tags habilitadas. Os hashes dos documentos IAM vivos conferiram com o planejado.
+4. Helm release `cluster-autoscaler` instalada em `kube-system`, revisão 1, chart `9.61.0`, imagem `registry.k8s.io/autoscaling/cluster-autoscaler:v1.37.0`, Deployment `1/1` e pod sem restarts.
+5. Antes da carga, os logs mostraram lease de líder, descoberta do node group com `currentSize=2 minSize=2`, ausência de pods unschedulable e ausência de erros IAM/`AccessDenied`/`Unauthorized`. O cluster permaneceu com exatamente 2 nodes no estado basal.
+
+## Evidência da validação controlada — 2026-12-07
+
+**Resultado: aprovado** para elasticidade controlada do envelope HPA 2–3 + node group `min=2 max=3`.
+
+Linha do tempo sanitizada em UTC:
+
+- 16:56–17:02 — baseline de cinco minutos com aplicação `2/2`, HPA em 2 réplicas, CPU em torno de `1%/70%`, memória em torno de `88%/125%`, 2 nodes `Ready` e node group `desired=2`.
+- 17:02:10 — pod e NetworkPolicy temporários de carga criados em `homologacao`; endpoint usado: `GET /actuator/prometheus` na porta interna de management, sem dados de negócio nem integrações externas.
+- 17:02–17:06 — o gerador inicial ficou limitado por seu próprio CPU limit de `250m` e não sustentou o target; esse ajuste de instrumentação foi corrigido para `500m` às 17:06:54, recriando somente o pod temporário. O aplicativo, nodes e Terraform não foram alterados manualmente.
+- 17:07–17:12 — janela efetiva de carga forte superior a cinco minutos, ainda com 16 workers. O gerador permaneceu próximo do novo limite (`490–499m`), e os dois pods iniciais da aplicação chegaram aproximadamente a `232–266m` de CPU e `461–473Mi` de memória.
+- 17:09:55 — HPA executou scale-up `2→3` por CPU acima do target. A terceira réplica ficou inicialmente `Pending` com `0/2 nodes are available: 2 Insufficient memory`.
+- 17:10:07 — o Cluster Autoscaler reconheceu o pod unschedulable e executou `Scale-up: setting group size ... size=3`; o desired do Auto Scaling Group passou de 2 para 3 sem intervenção manual.
+- 17:10:47 — o terceiro node já estava `Ready` e a réplica estava em `ContainerCreating`.
+- 17:12:08 — terceira réplica `1/1 Running`, com os três pods da aplicação sem restarts. A memória da nova réplica em inicialização ficou em torno de `335Mi`; não houve OOMKill.
+- 17:12:35 — o orquestrador temporário removeu pod/NetworkPolicy de carga. O encerramento ocorreu antes do timeout interno do pod recriado porque o script conservou o deadline da primeira tentativa; mesmo assim, a janela efetiva forte excedeu cinco minutos e comprovou o gatilho. Ambos os recursos temporários foram confirmados como `NotFound`.
+- 17:18:27 — HPA retornou para `2` réplicas desejadas por `All metrics below target`; Deployment ficou `2/2`.
+- 17:20–17:28 — logs mostraram o terceiro node como `unneeded` por mais de dez minutos, respeitando as janelas configuradas.
+- 17:28:22 — log `Scale-down: removing empty node`; desired do ASG voltou a 2 às 17:28:32.
+- 17:35:14 — o objeto Node deixou o inventário Kubernetes; estado final confirmado com aplicação `2/2`, HPA `2/2`, 2 nodes `Ready`, ASG `desired=2` e 2 instâncias `InService`.
+
+Não houve OOMKill, cadeia de restarts, alteração manual de réplicas/nodes/ASG nem erros de autorização nos logs do controller durante a validação. O terceiro node existiu por aproximadamente 25 minutos entre scale-up e remoção completa, custo marginal estimado abaixo de US$ 0,01 em preço público on-demand antes de impostos/transferência.
+
+As evidências brutas locais da execução foram mantidas fora do repositório em `/tmp/gf-ca-hpa-validation-20261207T165543Z`; este documento registra somente a linha do tempo sanitizada.
 
 ## Versões
 
@@ -75,7 +109,7 @@ Cada etapa exige checkpoint próprio. Não executar como sequência automática.
 
 6. Somente depois, repetir a validação controlada de HPA/carga mediante autorização explícita. A validação anterior gerou carga real e alterou réplicas; a repetição também é mutação operacional.
 
-## Critérios de aceite da futura validação
+## Critérios de aceite da validação
 
 - Cluster Autoscaler `Running` e sem erros de autorização.
 - HPA escala a aplicação de 2 para 3 sob carga controlada.
