@@ -78,9 +78,9 @@ somente quanto a capacidade/autoscaling e hardening complementar.
 
 O state fisico usa `env=shared`: **um unico EKS/RDS** para homologacao e
 producao. Namespaces/segredos por ambiente e Pod Identity de homologacao ja
-existem. A implementacao do Cluster Autoscaler esta versionada, mas permanece
-desativada por opt-in e nao foi aplicada/instalada; runners, hardening final,
-capacidade validada e custo ainda requerem checkpoints/revisao. Antes de ativar,
+existem. O Cluster Autoscaler foi aplicado, instalado e validado em homologacao em
+2026-12-07; detalhes e evidencia estao em `docs/cluster-autoscaler.md`.
+Runners, hardening final e custo recorrente ainda requerem checkpoints/revisao. Antes de ativar,
 confirmar no AWS Settings o project/owner, plano, spend limit e selected
 Region; verificar suporte EKS e custos. O provider usa `us-east-2` somente
 no plan offline sem recursos, nao como selected Region. Para backend remoto,
@@ -96,5 +96,21 @@ Rollback apos publicacao: com novo checkpoint, remover/desativar apenas a
 rota de login e sua permissao invoke mediante plan revisado; manter a
 function ate confirmar nenhum consumidor ativo. Preservar rotas legadas,
 state e evidencias. Nao executar destroy automatico.
+
+## Datadog Admission Controller
+
+O opt-in `enable_datadog_admission_networking` cria somente a regra de rede
+necessaria para que o plano de controle do EKS alcance o webhook do Datadog
+Admission Controller em TCP 8000 nos nodes. A origem e restrita ao security
+group do cluster/control plane. Em 2026-12-07 a regra foi aplicada com plano
+*targeted* (`1 added, 0 changed, 0 destroyed`, regra `sgr-0e9088e7a596ffe47`)
+para evitar aplicar junto uma atualizacao nao relacionada do addon `kube-proxy`
+que aparece no plan baseline porque a versao do addon nao esta pinada.
+
+Essa regra nao instala o Datadog Agent e nao altera nodes, node group, IAM ou
+workloads. A instalacao/configuracao do agente e do modo de injecao pertence ao
+repositorio da aplicacao (`garage-flow:k8s/datadog/values.yaml`). Antes de um
+apply futuro, revisar separadamente o drift do addon `kube-proxy` e decidir se
+a versao deve ser pinada ou atualizada em mudanca propria.
 
 Contratos entre repositórios: `garage-flow:docs/architecture/phase-3-repo-contracts.md`.

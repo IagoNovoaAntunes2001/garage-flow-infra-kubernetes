@@ -122,6 +122,17 @@ variable "enable_cluster_autoscaler" {
   }
 }
 
+variable "enable_datadog_admission_networking" {
+  description = "Allow the EKS control plane to reach the Datadog Admission Controller on node TCP 8000"
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.enable_datadog_admission_networking || var.enable_platform
+    error_message = "Datadog admission networking requires the platform to be enabled."
+  }
+}
+
 variable "auth_state_bucket" {
   description = "Read-only backend bucket for the function-owned state; no secret values"
   type        = string
