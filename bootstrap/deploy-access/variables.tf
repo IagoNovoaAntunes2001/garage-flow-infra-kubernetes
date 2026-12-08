@@ -29,6 +29,23 @@ variable "operator_role_arn" {
   default = ""
 }
 
+variable "github_oidc_provider_arn" {
+  description = "ARN of the GitHub OIDC provider created by bootstrap/github-oidc; empty keeps role assumption operator-only"
+  type        = string
+  default     = ""
+}
+
+variable "github_oidc_subjects" {
+  description = "Per-deployer allowed GitHub OIDC subjects, e.g. repo:ORG/REPO:environment:homologacao"
+  type        = map(list(string))
+  default     = {}
+
+  validation {
+    condition     = alltrue([for subjects in values(var.github_oidc_subjects) : alltrue([for s in subjects : can(regex("^repo:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+:(environment:[A-Za-z0-9_.-]+|ref:refs/heads/[A-Za-z0-9_./-]+)$", s))])])
+    error_message = "OIDC subjects must be exact repo:OWNER/REPO:environment:NAME or repo:OWNER/REPO:ref:refs/heads/BRANCH values (no wildcards)."
+  }
+}
+
 variable "state_bucket_name" {
   type    = string
   default = ""

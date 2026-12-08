@@ -32,6 +32,8 @@ locals {
 }
 
 data "aws_iam_policy_document" "deployer_assume" {
+  for_each = local.deployers
+
   statement {
     actions = ["sts:AssumeRole"]
 
@@ -40,12 +42,37 @@ data "aws_iam_policy_document" "deployer_assume" {
       identifiers = [var.operator_role_arn]
     }
   }
+
+  dynamic "statement" {
+    for_each = var.github_oidc_provider_arn != "" && length(lookup(var.github_oidc_subjects, each.key, [])) > 0 ? [1] : []
+
+    content {
+      actions = ["sts:AssumeRoleWithWebIdentity"]
+
+      principals {
+        type        = "Federated"
+        identifiers = [var.github_oidc_provider_arn]
+      }
+
+      condition {
+        test     = "StringEquals"
+        variable = "token.actions.githubusercontent.com:aud"
+        values   = ["sts.amazonaws.com"]
+      }
+
+      condition {
+        test     = "StringEquals"
+        variable = "token.actions.githubusercontent.com:sub"
+        values   = var.github_oidc_subjects[each.key]
+      }
+    }
+  }
 }
 
 resource "aws_iam_role" "deployer" {
   for_each             = var.enable_deploy_access ? local.deployers : {}
   name                 = each.value.role_name
-  assume_role_policy   = data.aws_iam_policy_document.deployer_assume.json
+  assume_role_policy   = data.aws_iam_policy_document.deployer_assume[each.key].json
   description          = "Manual Terraform deployer for ${each.key}; service permissions are added only after reviewed plans"
   max_session_duration = 3600
   tags                 = merge(local.common_tags, { deploy-boundary = each.key })
