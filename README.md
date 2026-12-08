@@ -114,3 +114,16 @@ apply futuro, revisar separadamente o drift do addon `kube-proxy` e decidir se
 a versao deve ser pinada ou atualizada em mudanca propria.
 
 Contratos entre repositórios: `garage-flow:docs/architecture/phase-3-repo-contracts.md`.
+
+## Visao geral e entrega
+
+Arquitetura: VPC com NAT unico, EKS com Cluster Autoscaler, ECR, API Gateway HTTP + VPC Link/NLB, Pod Identity e Secrets Store
+CSI. Diagrama: `garage-flow/docs/architecture/phase-3-components.md`.
+
+Ordem de apply (cada passo com plan revisado): `bootstrap/deploy-role` -> `bootstrap/state-backend` ->
+`bootstrap/github-oidc` -> `bootstrap/deploy-access` -> `terraform/` (plataforma) -> banco -> functions -> rotas do gateway.
+Outputs principais: `vpc_id`, `private_subnet_ids`, `cluster_name`, `node_security_group_id`, `ecr_repository_url`, `api_gateway_url`.
+
+- Pipeline: `.github/workflows/cd.yml` (plan em PR, apply em `develop`, producao manual aprovada) com GitHub OIDC; desligado ate
+  `AWS_CICD_ENABLED=true`. `scripts/check_plan.py` bloqueia destroy/replace. Ver `garage-flow/docs/operations/cicd.md`.
+- Custos recorrentes: EKS control plane, nodes `t3.small`, NAT, endpoints VPC e API Gateway; desligar so com autorizacao.
