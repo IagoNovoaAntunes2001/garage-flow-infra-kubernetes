@@ -17,6 +17,7 @@ jobs:
           - bootstrap/deploy-role
           - bootstrap/state-backend
           - bootstrap/deploy-access
+          - bootstrap/github-oidc
     defaults:
       run:
         working-directory: ${{ matrix.configuration }}
@@ -44,5 +45,8 @@ jobs:
     needs: terraform-validation
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: Test plan guard
+        run: python3 -m unittest discover -s tests -v
       - name: Confirm Terraform validation matrix passed
         run: echo "All Terraform validation matrix jobs passed."
