@@ -199,3 +199,75 @@ resource "aws_iam_role_policy_attachment" "platform_cluster_autoscaler_w3" {
   role       = aws_iam_role.deployer["platform"].name
   policy_arn = aws_iam_policy.platform_cluster_autoscaler_w3[0].arn
 }
+
+data "aws_iam_policy_document" "plan_assume" {
+  count = var.enable_deploy_access && var.enable_plan_role && var.github_oidc_provider_arn != "" && length(var.plan_oidc_subjects) > 0 ? 1 : 0
+
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    principals {
+      type        = "Federated"
+      identifiers = [var.github_oidc_provider_arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = var.plan_oidc_subjects
+    }
+  }
+}
+
+data "aws_iam_policy_document" "plan_state_access" {
+  count = length(data.aws_iam_policy_document.plan_assume)
+
+  statement {
+    sid       = "ReadStateObjects"
+    effect    = "Allow"
+    actions   = ["s3:GetObject"]
+    resources = [for d in local.deployers : "arn:aws:s3:::${var.state_bucket_name}/${d.state_key}"]
+  }
+
+  statement {
+    sid       = "LockStateObjects"
+    effect    = "Allow"
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = [for d in local.deployers : "arn:aws:s3:::${var.state_bucket_name}/${d.state_key}.tflock"]
+  }
+
+  statement {
+    sid       = "LocateAndListStateBucket"
+    effect    = "Allow"
+    actions   = ["s3:GetBucketLocation", "s3:ListBucket"]
+    resources = ["arn:aws:s3:::${var.state_bucket_name}"]
+  }
+}
+
+resource "aws_iam_role" "plan" {
+  count                = length(data.aws_iam_policy_document.plan_assume)
+  name                 = "garage-flow-plan-readonly"
+  assume_role_policy   = data.aws_iam_policy_document.plan_assume[0].json
+  description          = "Read-only Terraform plan role for CI; no write access outside the state lock objects"
+  max_session_duration = 3600
+  tags                 = merge(local.common_tags, { deploy-boundary = "plan-readonly" })
+}
+
+resource "aws_iam_role_policy_attachment" "plan_readonly" {
+  count      = length(aws_iam_role.plan)
+  role       = aws_iam_role.plan[0].name
+  policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
+}
+
+resource "aws_iam_role_policy" "plan_state_access" {
+  count  = length(aws_iam_role.plan)
+  name   = "garage-flow-plan-state-access"
+  role   = aws_iam_role.plan[0].id
+  policy = data.aws_iam_policy_document.plan_state_access[0].json
+}

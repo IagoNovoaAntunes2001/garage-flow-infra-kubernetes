@@ -123,3 +123,20 @@ variable "cost_center" {
   type    = string
   default = "fiap-soat"
 }
+
+variable "enable_plan_role" {
+  description = "Creates a read-only role for CI terraform plan (ReadOnlyAccess plus read/lock on the three state keys)"
+  type        = bool
+  default     = false
+}
+
+variable "plan_oidc_subjects" {
+  description = "Exact GitHub OIDC subjects allowed to assume the read-only plan role"
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for s in var.plan_oidc_subjects : can(regex("^repo:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+:environment:[A-Za-z0-9_.-]+$", s))])
+    error_message = "Plan subjects must be exact repo:OWNER/REPO:environment:NAME values (no wildcards)."
+  }
+}
