@@ -2,6 +2,14 @@
   "Version": "2012-10-17",
   "Statement": [
     {
+      "Sid": "ReadSharedDatabaseEndpoint",
+      "Effect": "Allow",
+      "Action": [
+        "rds:DescribeDBInstances"
+      ],
+      "Resource": "arn:aws:rds:${aws_region}:${project_account_id}:db:garage-flow-shared-postgres"
+    },
+    {
       "Sid": "ManageApprovedWorkloadAddons",
       "Effect": "Allow",
       "Action": [
@@ -11,7 +19,9 @@
       ],
       "Resource": [
         "arn:aws:eks:${aws_region}:${project_account_id}:addon/garage-flow-shared/aws-secrets-store-csi-driver-provider/*",
-        "arn:aws:eks:${aws_region}:${project_account_id}:addon/garage-flow-shared/vpc-cni/*"
+        "arn:aws:eks:${aws_region}:${project_account_id}:addon/garage-flow-shared/vpc-cni/*",
+        "arn:aws:eks:${aws_region}:${project_account_id}:addon/garage-flow-shared/coredns/*",
+        "arn:aws:eks:${aws_region}:${project_account_id}:addon/garage-flow-shared/kube-proxy/*"
       ]
     },
     {
@@ -21,7 +31,9 @@
       "Resource": [
         "arn:aws:eks:${aws_region}:${project_account_id}:cluster/garage-flow-shared",
         "arn:aws:eks:${aws_region}:${project_account_id}:addon/garage-flow-shared/aws-secrets-store-csi-driver-provider/*",
-        "arn:aws:eks:${aws_region}:${project_account_id}:addon/garage-flow-shared/vpc-cni/*"
+        "arn:aws:eks:${aws_region}:${project_account_id}:addon/garage-flow-shared/vpc-cni/*",
+        "arn:aws:eks:${aws_region}:${project_account_id}:addon/garage-flow-shared/coredns/*",
+        "arn:aws:eks:${aws_region}:${project_account_id}:addon/garage-flow-shared/kube-proxy/*"
       ]
     },
     {

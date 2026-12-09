@@ -22,6 +22,7 @@ Branches: `develop` = homologação, `main` = produção.
 - `terraform/backend.tf.example` e `backend.example.hcl` — exemplos; o backend real e ignorado pelo Git e so deve ser ativado em execucao aprovada;
 - `docs/state-inventory.md` — inventário documental dos endereços planejados;
 - `docs/platform-policy-generation.md` — procedimento local para derivar permissões mínimas da plataforma a partir de plan JSON;
+- `docs/cluster-autoscaler.md` — desenho, custo, ordem de implantação e critérios de validação do Cluster Autoscaler;
 - `.github/workflows/` — validação CI e política GitFlow.
 
 ## Tags e ambientes
@@ -77,8 +78,9 @@ somente quanto a capacidade/autoscaling e hardening complementar.
 
 O state fisico usa `env=shared`: **um unico EKS/RDS** para homologacao e
 producao. Namespaces/segredos por ambiente e Pod Identity de homologacao ja
-existem; runners/Karpenter ou autoscaler, capacidade e custo ainda requerem
-implementacao/revisao. Antes de ativar,
+existem. O Cluster Autoscaler foi aplicado, instalado e validado em homologacao em
+2026-12-07; detalhes e evidencia estao em `docs/cluster-autoscaler.md`.
+Runners, hardening final e custo recorrente ainda requerem checkpoints/revisao. Antes de ativar,
 confirmar no AWS Settings o project/owner, plano, spend limit e selected
 Region; verificar suporte EKS e custos. O provider usa `us-east-2` somente
 no plan offline sem recursos, nao como selected Region. Para backend remoto,
@@ -95,4 +97,59 @@ rota de login e sua permissao invoke mediante plan revisado; manter a
 function ate confirmar nenhum consumidor ativo. Preservar rotas legadas,
 state e evidencias. Nao executar destroy automatico.
 
+## Datadog Admission Controller
+
+O opt-in `enable_datadog_admission_networking` cria somente a regra de rede
+necessaria para que o plano de controle do EKS alcance o webhook do Datadog
+Admission Controller em TCP 8000 nos nodes. A origem e restrita ao security
+group do cluster/control plane. Em 2026-12-07 a regra foi aplicada com plano
+*targeted* (`1 added, 0 changed, 0 destroyed`, regra `sgr-0e9088e7a596ffe47`)
+para evitar aplicar junto uma atualizacao nao relacionada do addon `kube-proxy`
+que aparece no plan baseline porque a versao do addon nao esta pinada.
+
+Essa regra nao instala o Datadog Agent e nao altera nodes, node group, IAM ou
+workloads. A instalacao/configuracao do agente e do modo de injecao pertence ao
+repositorio da aplicacao (`garage-flow:k8s/datadog/values.yaml`). Antes de um
+apply futuro, revisar separadamente o drift do addon `kube-proxy` e decidir se
+a versao deve ser pinada ou atualizada em mudanca propria.
+
 Contratos entre repositórios: `garage-flow:docs/architecture/phase-3-repo-contracts.md`.
+
+## Visao geral e entrega
+
+Arquitetura: VPC com NAT unico, EKS com Cluster Autoscaler, ECR, API Gateway HTTP + VPC Link/NLB, Pod Identity e Secrets Store
+CSI. Diagrama: `garage-flow/docs/architecture/phase-3-components.md`.
+
+Ordem de apply (cada passo com plan revisado): `bootstrap/deploy-role` -> `bootstrap/state-backend` ->
+`bootstrap/github-oidc` -> `bootstrap/deploy-access` -> `terraform/` (plataforma) -> banco -> functions -> rotas do gateway.
+Outputs principais: `vpc_id`, `private_subnet_ids`, `cluster_name`, `node_security_group_id`, `ecr_repository_url`, `api_gateway_url`.
+
+- Pipeline: `.github/workflows/cd.yml` (plan em PR, apply em `develop`, producao manual aprovada) com GitHub OIDC; desligado ate
+  `AWS_CICD_ENABLED=true`. `scripts/check_plan.py` bloqueia destroy/replace. Ver `garage-flow/docs/operations/cicd.md`.
+- Custos recorrentes: EKS control plane, nodes `t3.small`, NAT, endpoints VPC e API Gateway; desligar so com autorizacao.
+
+## Guia da fase 3 (entrega)
+
+**Propósito:** Terraform da plataforma: VPC, EKS (HPA/Cluster Autoscaler), ECR, API Gateway + VPC Link + NLB, Pod Identity, Datadog e runner de deploy dentro da VPC.
+
+**Tecnologias:** Terraform, AWS EKS/VPC/ECR/API Gateway/CodeBuild, Kubernetes, Datadog, GitHub Actions (OIDC).
+
+**Execução e deploy:** PR executa plan com role somente leitura e `check_plan`; push em `develop` aplica em homologação; produção é `workflow_dispatch` com aprovação. Bootstrap de OIDC/roles em `bootstrap/`. **Dockerfile:** não se aplica (a imagem da aplicação vive em `garage-flow`).
+
+**Diagrama deste repositório:**
+
+```mermaid
+flowchart TB
+  Internet --> GW[API Gateway] --> VL[VPC Link] --> NLB[NLB interno]
+  subgraph VPC
+    NLB --> N[Nodes EKS 2-3]
+    N --> RDS[(RDS)]
+    CB[CodeBuild runner] -->|kubectl| API[EKS endpoint privado]
+    NAT[NAT] --> Internet
+  end
+  GH[GitHub Actions OIDC] -->|bundle S3| CB
+  ECR[(ECR)] --> N
+  N --> DD[Datadog]
+```
+
+**APIs:** [Swagger/Postman da aplicação](https://github.com/IagoNovoaAntunes2001/garage-flow/blob/main/docs/api/README.md). Diagramas completos: `garage-flow/docs/architecture/phase-3-components.md`.

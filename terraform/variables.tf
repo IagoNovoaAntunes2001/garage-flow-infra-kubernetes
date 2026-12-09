@@ -67,6 +67,27 @@ variable "homologacao_application_secret_arns" {
   default     = []
 }
 
+variable "enable_homologacao_notifications" {
+  description = "Allow the homologacao application Pod Identity to publish only to the approved notification FIFO queue"
+  type        = bool
+  default     = false
+
+  validation {
+    condition = !var.enable_homologacao_notifications || (
+      var.enable_platform &&
+      var.enable_homologacao_workload_identity &&
+      can(regex("^arn:aws:sqs:${var.aws_region}:${var.approved_project_account_id}:garage-flow-homologacao-status-notifications\\.fifo$", var.homologacao_notification_queue_arn))
+    )
+    error_message = "Notification publishing requires platform/workload identity and the exact approved homologacao FIFO queue ARN."
+  }
+}
+
+variable "homologacao_notification_queue_arn" {
+  description = "Exact function-owned notification FIFO queue ARN; metadata only, not a secret"
+  type        = string
+  default     = ""
+}
+
 variable "cluster_admin_role_arn" {
   description = "Stable, approved EKS administrator role ARN"
   type        = string
@@ -88,6 +109,28 @@ variable "kubernetes_version" {
 variable "node_instance_type" {
   type    = string
   default = "t3.small"
+}
+
+variable "enable_cluster_autoscaler" {
+  description = "Create the Cluster Autoscaler Pod Identity role/association; Helm installation still requires a separate approved checkpoint"
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.enable_cluster_autoscaler || var.enable_platform
+    error_message = "Cluster Autoscaler identity requires the platform to be enabled."
+  }
+}
+
+variable "enable_datadog_admission_networking" {
+  description = "Allow the EKS control plane to reach the Datadog Admission Controller on node TCP 8000"
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.enable_datadog_admission_networking || var.enable_platform
+    error_message = "Datadog admission networking requires the platform to be enabled."
+  }
 }
 
 variable "auth_state_bucket" {
@@ -135,4 +178,16 @@ variable "cost_center" {
   description = "Cost-center tag approved for all Garage Flow resources"
   type        = string
   default     = "fiap-soat"
+}
+
+variable "enable_app_deploy_runner" {
+  description = "Creates the in-VPC CodeBuild runner and artifact bucket used by the application deploy pipeline"
+  type        = bool
+  default     = false
+}
+
+variable "app_deploy_namespaces" {
+  description = "Kubernetes namespaces the runner may edit"
+  type        = list(string)
+  default     = ["homologacao"]
 }

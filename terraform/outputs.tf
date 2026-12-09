@@ -27,6 +27,10 @@ output "secrets_manager_endpoint_id" {
   value = try(aws_vpc_endpoint.secretsmanager[0].id, null)
 }
 
+output "sqs_endpoint_id" {
+  value = try(aws_vpc_endpoint.sqs[0].id, null)
+}
+
 output "ecr_repository_url" {
   value = try(aws_ecr_repository.application[0].repository_url, null)
 }
@@ -49,4 +53,20 @@ output "homologacao_application_role_arn" {
 
 output "homologacao_pod_identity_association_id" {
   value = try(aws_eks_pod_identity_association.homologacao_application[0].association_id, null)
+}
+
+output "cluster_autoscaler_role_arn" {
+  value = try(aws_iam_role.cluster_autoscaler[0].arn, null)
+}
+
+output "cluster_autoscaler_pod_identity_association_id" {
+  value = try(aws_eks_pod_identity_association.cluster_autoscaler[0].association_id, null)
+}
+
+output "app_deploy_project_name" {
+  value = try(aws_codebuild_project.deploy_runner[0].name, null)
+}
+
+output "app_deploy_artifact_bucket" {
+  value = try(aws_s3_bucket.deploy_artifacts[0].bucket, null)
 }
