@@ -62,3 +62,11 @@ output "cluster_autoscaler_role_arn" {
 output "cluster_autoscaler_pod_identity_association_id" {
   value = try(aws_eks_pod_identity_association.cluster_autoscaler[0].association_id, null)
 }
+
+output "app_deploy_project_name" {
+  value = try(aws_codebuild_project.deploy_runner[0].name, null)
+}
+
+output "app_deploy_artifact_bucket" {
+  value = try(aws_s3_bucket.deploy_artifacts[0].bucket, null)
+}
