@@ -271,3 +271,10 @@ resource "aws_iam_role_policy" "plan_state_access" {
   role   = aws_iam_role.plan[0].id
   policy = data.aws_iam_policy_document.plan_state_access[0].json
 }
+
+resource "aws_iam_role_policy" "auth_homologacao_notifications" {
+  count  = var.enable_deploy_access && var.enable_auth_homologacao_notifications ? 1 : 0
+  name   = "garage-flow-auth-homologacao-notifications"
+  role   = aws_iam_role.deployer["auth-homologacao"].id
+  policy = jsonencode(jsondecode(templatefile("${path.module}/policies/auth-homologacao-notifications.json.tpl", { project_account_id = var.approved_project_account_id, aws_region = var.aws_region })))
+}
