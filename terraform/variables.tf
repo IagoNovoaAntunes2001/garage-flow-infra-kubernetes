@@ -179,3 +179,15 @@ variable "cost_center" {
   type        = string
   default     = "fiap-soat"
 }
+
+variable "enable_app_deploy_runner" {
+  description = "Creates the in-VPC CodeBuild runner and artifact bucket used by the application deploy pipeline"
+  type        = bool
+  default     = false
+}
+
+variable "app_deploy_namespaces" {
+  description = "Kubernetes namespaces the runner may edit"
+  type        = list(string)
+  default     = ["homologacao"]
+}

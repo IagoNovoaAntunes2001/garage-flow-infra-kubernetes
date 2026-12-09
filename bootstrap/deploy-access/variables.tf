@@ -146,3 +146,9 @@ variable "enable_auth_homologacao_notifications" {
   type        = bool
   default     = false
 }
+
+variable "enable_platform_app_runner" {
+  description = "Lets the platform deployer upload deploy bundles and start the in-VPC application deploy build"
+  type        = bool
+  default     = false
+}

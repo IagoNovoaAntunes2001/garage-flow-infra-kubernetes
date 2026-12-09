@@ -278,3 +278,15 @@ resource "aws_iam_role_policy" "auth_homologacao_notifications" {
   role   = aws_iam_role.deployer["auth-homologacao"].id
   policy = jsonencode(jsondecode(templatefile("${path.module}/policies/auth-homologacao-notifications.json.tpl", { project_account_id = var.approved_project_account_id, aws_region = var.aws_region })))
 }
+
+resource "aws_iam_policy" "platform_app_runner" {
+  count  = var.enable_deploy_access && var.enable_platform_app_runner ? 1 : 0
+  name   = "garage-flow-platform-app-runner"
+  policy = jsonencode(jsondecode(templatefile("${path.module}/policies/platform-app-runner.json.tpl", { project_account_id = var.approved_project_account_id, aws_region = var.aws_region })))
+}
+
+resource "aws_iam_role_policy_attachment" "platform_app_runner" {
+  count      = var.enable_deploy_access && var.enable_platform_app_runner ? 1 : 0
+  role       = aws_iam_role.deployer["platform"].name
+  policy_arn = aws_iam_policy.platform_app_runner[0].arn
+}
