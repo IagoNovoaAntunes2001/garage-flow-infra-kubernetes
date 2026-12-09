@@ -140,3 +140,9 @@ variable "plan_oidc_subjects" {
     error_message = "Plan subjects must be exact repo:OWNER/REPO:environment:NAME values (no wildcards)."
   }
 }
+
+variable "enable_auth_homologacao_notifications" {
+  description = "Adds notification (SQS, DynamoDB, SES, Lambda) permissions to the auth homologacao deployer"
+  type        = bool
+  default     = false
+}
