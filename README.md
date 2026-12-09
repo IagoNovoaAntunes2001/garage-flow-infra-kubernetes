@@ -127,3 +127,29 @@ Outputs principais: `vpc_id`, `private_subnet_ids`, `cluster_name`, `node_securi
 - Pipeline: `.github/workflows/cd.yml` (plan em PR, apply em `develop`, producao manual aprovada) com GitHub OIDC; desligado ate
   `AWS_CICD_ENABLED=true`. `scripts/check_plan.py` bloqueia destroy/replace. Ver `garage-flow/docs/operations/cicd.md`.
 - Custos recorrentes: EKS control plane, nodes `t3.small`, NAT, endpoints VPC e API Gateway; desligar so com autorizacao.
+
+## Guia da fase 3 (entrega)
+
+**Propósito:** Terraform da plataforma: VPC, EKS (HPA/Cluster Autoscaler), ECR, API Gateway + VPC Link + NLB, Pod Identity, Datadog e runner de deploy dentro da VPC.
+
+**Tecnologias:** Terraform, AWS EKS/VPC/ECR/API Gateway/CodeBuild, Kubernetes, Datadog, GitHub Actions (OIDC).
+
+**Execução e deploy:** PR executa plan com role somente leitura e `check_plan`; push em `develop` aplica em homologação; produção é `workflow_dispatch` com aprovação. Bootstrap de OIDC/roles em `bootstrap/`. **Dockerfile:** não se aplica (a imagem da aplicação vive em `garage-flow`).
+
+**Diagrama deste repositório:**
+
+```mermaid
+flowchart TB
+  Internet --> GW[API Gateway] --> VL[VPC Link] --> NLB[NLB interno]
+  subgraph VPC
+    NLB --> N[Nodes EKS 2-3]
+    N --> RDS[(RDS)]
+    CB[CodeBuild runner] -->|kubectl| API[EKS endpoint privado]
+    NAT[NAT] --> Internet
+  end
+  GH[GitHub Actions OIDC] -->|bundle S3| CB
+  ECR[(ECR)] --> N
+  N --> DD[Datadog]
+```
+
+**APIs:** [Swagger/Postman da aplicação](https://github.com/IagoNovoaAntunes2001/garage-flow/blob/main/docs/api/README.md). Diagramas completos: `garage-flow/docs/architecture/phase-3-components.md`.
