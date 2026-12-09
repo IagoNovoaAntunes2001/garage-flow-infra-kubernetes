@@ -127,6 +127,18 @@
         "arn:aws:eks:${aws_region}:${project_account_id}:cluster/garage-flow-shared",
         "arn:aws:eks:${aws_region}:${project_account_id}:access-entry/garage-flow-shared/role/${project_account_id}/garage-flow-shared-app-deploy/*"
       ]
+    },
+    {
+      "Sid": "UpdateApplicationNodeGroupVersion",
+      "Effect": "Allow",
+      "Action": [
+        "eks:UpdateNodegroupVersion",
+        "eks:DescribeUpdate"
+      ],
+      "Resource": [
+        "arn:aws:eks:${aws_region}:${project_account_id}:nodegroup/garage-flow-shared/application-*/*",
+        "arn:aws:eks:${aws_region}:${project_account_id}:cluster/garage-flow-shared"
+      ]
     }
   ]
 }
