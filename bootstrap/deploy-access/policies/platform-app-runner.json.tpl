@@ -139,6 +139,33 @@
         "arn:aws:eks:${aws_region}:${project_account_id}:nodegroup/garage-flow-shared/application-*/*",
         "arn:aws:eks:${aws_region}:${project_account_id}:cluster/garage-flow-shared"
       ]
+    },
+    {
+      "Sid": "ManageProducaoApplicationRoleCreateOnly",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:GetRole",
+        "iam:TagRole",
+        "iam:ListRoleTags",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListInstanceProfilesForRole",
+        "iam:ListRolePolicies",
+        "iam:PutRolePolicy",
+        "iam:GetRolePolicy"
+      ],
+      "Resource": "arn:aws:iam::${project_account_id}:role/garage-flow-producao-application"
+    },
+    {
+      "Sid": "PassProducaoApplicationRoleToPodIdentity",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::${project_account_id}:role/garage-flow-producao-application",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "pods.eks.amazonaws.com"
+        }
+      }
     }
   ]
 }

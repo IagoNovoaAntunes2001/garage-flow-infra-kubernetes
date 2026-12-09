@@ -189,5 +189,26 @@ variable "enable_app_deploy_runner" {
 variable "app_deploy_namespaces" {
   description = "Kubernetes namespaces the runner may edit"
   type        = list(string)
-  default     = ["homologacao"]
+  default     = ["homologacao", "producao"]
+}
+
+variable "enable_producao_workload_identity" {
+  description = "Creates the Pod Identity role for the Garage Flow producao application (shared cluster, namespace producao)"
+  type        = bool
+  default     = false
+
+  validation {
+    condition = !var.enable_producao_workload_identity || (
+      var.enable_platform &&
+      length(var.producao_application_secret_arns) == 4 &&
+      alltrue([for arn in var.producao_application_secret_arns : can(regex("^arn:aws:secretsmanager:${var.aws_region}:${var.approved_project_account_id}:secret:garage-flow/producao/(database-app|jwt|jwt-customer|integration)-.+$", arn))])
+    )
+    error_message = "Producao workload identity requires the platform and exactly four approved producao runtime secret ARNs."
+  }
+}
+
+variable "producao_application_secret_arns" {
+  description = "Exact producao runtime secret ARNs readable by the application Pod Identity role; never secret values"
+  type        = list(string)
+  default     = []
 }

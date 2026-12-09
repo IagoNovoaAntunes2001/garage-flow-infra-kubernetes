@@ -153,3 +153,7 @@ flowchart TB
 ```
 
 **APIs:** [Swagger/Postman da aplicação](https://github.com/IagoNovoaAntunes2001/garage-flow/blob/main/docs/api/README.md). Diagramas completos: `garage-flow/docs/architecture/phase-3-components.md`.
+
+### Deploys ativos (2026-12-09)
+
+- EKS `garage-flow-shared` (`us-east-2`), ECR `garage-flow-shared`, API Gateway `https://r59jwsdf38.execute-api.us-east-2.amazonaws.com`, runner CodeBuild `garage-flow-shared-app-deploy`.
